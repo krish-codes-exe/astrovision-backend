@@ -121,6 +121,21 @@ async function loadPhotos() {
     status.innerText = "Loading photos..";
     grid.innerHTML = "";
 
+    fetch("http://localhost:8080/nasa/apod")
+        .then(response => response.json())
+        .then(data => {
+            status.innerText = data.title;
+
+            const img = document.createElement("img");
+            img.src = data.url;
+            img.style.width = "300px";
+            grid.appendChild(img);
+        })
+        .catch(error => {
+            console.error(error);
+            status.innerText = "Failed to load data.";
+        });
+
     try {
         const response = await fetch(
             `https://images-api.nasa.gov/search?q=${rover}%20rover&media_type=image`
@@ -243,3 +258,13 @@ function goHome(event) {
     document.getElementById("status").innerText = "";
     document.getElementById("photoGrid").innerHTML = "";
 }
+fetch("http://localhost:8080/nasa/apod")
+    .then(response => response.json())
+    .then(data => {
+        console.log(data);
+
+        document.getElementById("title").innerText = data.title;
+        document.getElementById("image").src = data.url;
+        document.getElementById("description").innerText = data.explanation;
+    })
+    .catch(error => console.error("Error:", error));

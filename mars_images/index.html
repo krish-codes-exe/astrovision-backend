@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mars Rover Photos</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+        #gallery { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; }
+        #gallery img { max-width: 100%; height: auto; cursor: pointer; }
+        #modalBg { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; }
+        #modalImg { max-width: 90%; max-height: 80vh; }
+        #modalTitle, #modalDate { color: white; }
+        #closeBtn, #saveBtn { cursor: pointer; }
+        .thumb { transition: transform 0.2s; }
+        .thumb:hover { transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <h1>Mars Rover Photos</h1>
+    <button id="loadBtn">Load Photos</button>
+    <div id="gallery"></div>
+
+    <div id="modalBg">
+        <div>
+            <img id="modalImg" src="" alt="Mars Rover Photo">
+            <div>
+                <span id="modalTitle"></span><br>
+                <span id="modalDate"></span>
+            </div>
+            <button id="closeBtn">Close</button>
+            <button id="saveBtn">Save Photo</button>
+        </div>
+    </div>
+
+    <script>
+    const btn = document.getElementById("loadBtn");
+    const gallery = document.getElementById("gallery");
+
+    const modalBg = document.getElementById("modalBg");
+    const modalImg = document.getElementById("modalImg");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDate = document.getElementById("modalDate");
+    const closeBtn = document.getElementById("closeBtn");
+    const saveBtn = document.getElementById("saveBtn");
+
+    const NASA_KEY = "jhUfGsXj0koS73x7rDujeUmtIG5Cmf023zEBgecy"; 
+
+    let currentPhoto = null;
+
+    function todayDate() {
+      return new Date().toISOString().slice(0,10);
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.textContent = "Loading...";
+      btn.disabled = true;
+
+      const earthDate = todayDate(); // present time
+      const url = `https://api.nasa.gov/mars-photos/api/v1/rovers/curiosity/photos?earth_date=${earthDate}&api_key=${NASA_KEY}`;
+
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`NASA API error ${res.status} ${res.statusText}`);
+        const data = await res.json();
+
+        if (!data || !data.photos || data.photos.length === 0) {
+          gallery.innerHTML = "No photos found. Try another date (today may have none) or check your API key.";
+          return;
+        }
+
+        gallery.innerHTML = ""; 
+
+        data.photos.slice(0, 12).forEach(photo => {
+          const img = document.createElement("img");
+          img.src = photo.img_src;
+          img.alt = `${(photo.rover && photo.rover.name) || ''} - ${(photo.camera && photo.camera.full_name) || ''}`;
+          img.className = "thumb";
+
+          img.addEventListener("click", () => {
+            openModal(photo);
+          });
+
+          gallery.appendChild(img);
+        });
+
+      } catch (err) {
+        console.error(err);
+        gallery.innerHTML = `Error loading photos: ${err.message}`;
+      } finally {
+        btn.textContent = "Load Photos Again";
+        btn.disabled = false;
+      }
+    });
+
+    function openModal(photo) {
+      currentPhoto = photo;
+      modalImg.src = photo.img_src;
+      modalTitle.textContent = "Camera: " + (photo.camera && photo.camera.full_name);
+      modalDate.textContent = "Date: " + photo.earth_date;
+
+      modalBg.style.display = "flex"; 
+    }
+
+    closeBtn.addEventListener("click", () => {
+      modalBg.style.display = "none"; 
+      currentPhoto = null;
+    });
+
+    saveBtn.addEventListener('click', () => {
+      if (!currentPhoto) {
+        alert('No photo selected to save.');
+        return;
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem('mars_saved') || '[]');
+        if (!saved.some(s => s.img_src === currentPhoto.img_src)) {
+          saved.unshift({
+            img_src: currentPhoto.img_src,
+            camera: currentPhoto.camera && currentPhoto.camera.full_name,
+            rover: currentPhoto.rover && currentPhoto.rover.name,
+            earth_date: currentPhoto.earth_date
+          });
+          localStorage.setItem('mars_saved', JSON.stringify(saved));
+          alert('Saved locally in your browser (localStorage).');
+        } else {
+          alert('Already saved in your browser.');
+        }
+      } catch (e) {
+        console.error('Save failed', e);
+        alert('Save failed: ' + e.message);
+      }
+    });
+
+  </script>
+</body>
+</html>
